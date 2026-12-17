@@ -10,7 +10,6 @@ const TABS: { status: Status; label: string; empty: string }[] = [
 ];
 
 const ACTIONS: { status: Status; label: string }[] = [
-  { status: "applied", label: "Applied" },
   { status: "saved", label: "Save" },
   { status: "dismissed", label: "Dismiss" },
   { status: "inbox", label: "Back to inbox" },
@@ -25,8 +24,11 @@ type Props = {
 
 export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
   const [status, setStatus] = useState<Status>("inbox");
+  const [opened, setOpened] = useState<string[]>([]);
   const tab = TABS.find((item) => item.status === status)!;
   const shown = jobs.filter((job) => job.status === status);
+
+  const forget = (job: Job) => setOpened((ids) => ids.filter((id) => id !== job.id));
 
   return (
     <main>
@@ -46,7 +48,7 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
         {shown.map((job) => (
           <li key={job.id}>
             <div>
-              <a href={job.url} target="_blank" rel="noreferrer">
+              <a className="title" href={job.url} target="_blank" rel="noreferrer">
                 {job.title}
               </a>
               <p className="muted">
@@ -59,18 +61,47 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
                   : `Posted ${daysAgo(job.posted_at)}`}
               </p>
             </div>
-            <div className="actions">
-              {ACTIONS.filter((action) => action.status !== status).map((action) => (
+            {opened.includes(job.id) && status !== "applied" ? (
+              <div className="actions" role="group" aria-label={`Did you apply? ${job.title}`}>
+                <span>Did you apply?</span>
                 <button
-                  key={action.status}
-                  onClick={() => onMove(job, action.status)}
+                  className="primary"
                   disabled={busy}
-                  aria-label={`${action.label}: ${job.title}`}
+                  onClick={() => {
+                    forget(job);
+                    onMove(job, "applied");
+                  }}
                 >
-                  {action.label}
+                  Yes
                 </button>
-              ))}
-            </div>
+                <button onClick={() => forget(job)}>Not yet</button>
+              </div>
+            ) : (
+              <div className="actions">
+                {status !== "applied" && !job.closed && (
+                  <a
+                    className="button primary"
+                    href={job.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Apply: ${job.title}`}
+                    onClick={() => setOpened((ids) => [...ids, job.id])}
+                  >
+                    Apply
+                  </a>
+                )}
+                {ACTIONS.filter((action) => action.status !== status).map((action) => (
+                  <button
+                    key={action.status}
+                    onClick={() => onMove(job, action.status)}
+                    disabled={busy}
+                    aria-label={`${action.label}: ${job.title}`}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>
