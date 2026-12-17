@@ -17,15 +17,15 @@ def build(jobs):
         f"{job['title']}\n{place(job)}\n{job['url']}" for job in jobs
     )
     rows = "".join(
-        '<tr><td style="padding:14px 0;border-top:1px solid #dfe3e0">'
-        f'<a href="{escape(job["url"])}" style="color:#0b6b4f;font-size:16px;font-weight:600;'
+        '<tr><td style="padding:14px 0;border-top:1px solid #dde0ea">'
+        f'<a href="{escape(job["url"])}" style="color:#2347c5;font-size:16px;font-weight:600;'
         f'text-decoration:none">{escape(job["title"])}</a><br>'
-        f'<span style="color:#5c6661;font-size:14px">{escape(place(job))}</span></td></tr>'
+        f'<span style="color:#5b6172;font-size:14px">{escape(place(job))}</span></td></tr>'
         for job in jobs
     )
     html = (
         '<div style="max-width:560px;margin:0 auto;padding:24px;background:#ffffff;'
-        'color:#17201c;font-family:Helvetica,Arial,sans-serif">'
+        'color:#181b26;font-family:Helvetica,Arial,sans-serif">'
         f'<h1 style="font-size:20px;margin:0 0 16px">{escape(subject)}</h1>'
         f'<table role="presentation" width="100%" cellspacing="0">{rows}</table></div>'
     )

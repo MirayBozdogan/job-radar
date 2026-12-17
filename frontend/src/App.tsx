@@ -77,27 +77,29 @@ export function App() {
       </p>
 
       {state ? (
-        <div className="columns">
-          <Jobs
-            jobs={state.jobs}
-            hasCompanies={state.companies.length > 0}
+        <>
+          <Filters
+            filters={state.filters}
             busy={busy}
-            onMove={(job, status) => void run(async () => void (await api.setStatus(job.id, status)))}
+            onSave={(filters) => void run(async () => void (await api.saveFilters(filters)))}
           />
-          <aside>
-            <Companies
-              companies={state.companies}
+          <div className="columns">
+            <Jobs
+              jobs={state.jobs}
+              hasCompanies={state.companies.length > 0}
               busy={busy}
-              onAdd={(board, name) => run(async () => void (await api.addCompany(board, name)))}
-              onRemove={(company) => void run(async () => void (await api.removeCompany(company.id)))}
+              onMove={(job, status) => void run(async () => void (await api.setStatus(job.id, status)))}
             />
-            <Filters
-              filters={state.filters}
-              busy={busy}
-              onSave={(filters) => void run(async () => void (await api.saveFilters(filters)))}
-            />
-          </aside>
-        </div>
+            <aside>
+              <Companies
+                companies={state.companies}
+                busy={busy}
+                onAdd={(board, name) => run(async () => void (await api.addCompany(board, name)))}
+                onRemove={(company) => void run(async () => void (await api.removeCompany(company.id)))}
+              />
+            </aside>
+          </div>
+        </>
       ) : (
         busy && <p className="muted">Loading…</p>
       )}

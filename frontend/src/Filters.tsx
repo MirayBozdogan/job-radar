@@ -10,21 +10,28 @@ const LISTS: { name: keyof FilterLists; label: string; empty: string }[] = [
 type Props = { filters: FilterLists; busy: boolean; onSave: (filters: FilterLists) => void };
 
 export function Filters({ filters, busy, onSave }: Props) {
+  // On a phone the open filters would push the jobs off the screen.
+  const [startsOpen] = useState(() => matchMedia("(min-width: 861px)").matches);
+
   return (
-    <section>
-      <h2>Filters</h2>
-      {LISTS.map(({ name, label, empty }) => (
-        <WordList
-          key={name}
-          id={name}
-          label={label}
-          empty={empty}
-          words={filters[name]}
-          busy={busy}
-          onChange={(words) => onSave({ ...filters, [name]: words })}
-        />
-      ))}
-    </section>
+    <details className="filters" open={startsOpen}>
+      <summary>
+        <h2>Filters</h2>
+      </summary>
+      <div>
+        {LISTS.map(({ name, label, empty }) => (
+          <WordList
+            key={name}
+            id={name}
+            label={label}
+            empty={empty}
+            words={filters[name]}
+            busy={busy}
+            onChange={(words) => onSave({ ...filters, [name]: words })}
+          />
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -42,7 +49,7 @@ function WordList({ id, label, empty, words, busy, onChange }: WordListProps) {
 
   return (
     <form
-      className="inline words"
+      className="inline"
       onSubmit={(event) => {
         event.preventDefault();
         if (!word.trim()) return;
