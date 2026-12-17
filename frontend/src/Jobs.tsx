@@ -9,11 +9,12 @@ const MOVES = ["saved", "dismissed", "inbox"] as const;
 type Props = {
   jobs: Job[];
   hasCompanies: boolean;
+  keywords: string[];
   busy: boolean;
   onMove: (job: Job, status: Status) => void;
 };
 
-export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
+export function Jobs({ jobs, hasCompanies, keywords, busy, onMove }: Props) {
   const t = useTexts();
   const language = useContext(LanguageContext);
   const [status, setStatus] = useState<Status>("inbox");
@@ -33,7 +34,13 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
       </nav>
 
       {shown.length === 0 && (
-        <p className="empty">{hasCompanies || status !== "inbox" ? t.empty[status] : t.noCompanies}</p>
+        <p className="empty">
+          {!hasCompanies && status === "inbox"
+            ? t.noCompanies
+            : status === "inbox" && keywords.length > 0
+              ? t.noneWithWords(keywords)
+              : t.empty[status]}
+        </p>
       )}
 
       <ul className="jobs">

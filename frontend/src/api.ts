@@ -25,7 +25,7 @@ export type Company = {
   error: string | null;
 };
 
-export type Field = { id: string; jobs: number };
+export type Field = { id: string; jobs: number; areas: { id: string; jobs: number }[] };
 export type Suggestion = { id: string; name: string };
 export type User = { email: string; wants_email: boolean };
 export type Filters = { fields: string[]; keywords: string[]; excluded: string[]; locations: string[] };

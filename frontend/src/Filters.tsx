@@ -15,11 +15,30 @@ export function Filters({ filters, fields, busy, onSave }: Props) {
   // On a phone the open filters would push the jobs off the screen.
   const [startsOpen] = useState(() => matchMedia("(min-width: 861px)").matches || filters.fields.length === 0);
 
-  const toggle = (id: string) =>
-    onSave({
-      ...filters,
-      fields: filters.fields.includes(id) ? filters.fields.filter((other) => other !== id) : [...filters.fields, id],
-    });
+  // A choice is a whole field, like "engineering", or one of its areas, like "engineering.mechanical".
+  const fieldOf = (choice: string) => choice.split(".")[0];
+  const chosen = (fieldId: string) => filters.fields.some((choice) => fieldOf(choice) === fieldId);
+  const save = (fields: string[]) => onSave({ ...filters, fields });
+
+  const toggleField = (fieldId: string) =>
+    save(
+      chosen(fieldId)
+        ? filters.fields.filter((choice) => fieldOf(choice) !== fieldId)
+        : [...filters.fields, fieldId],
+    );
+
+  // Choosing an area narrows the field to it. With no area left, the whole field is chosen again.
+  const toggleArea = (fieldId: string, areaId: string) => {
+    if (!filters.fields.includes(areaId)) {
+      save([...filters.fields.filter((choice) => choice !== fieldId), areaId]);
+      return;
+    }
+    const rest = filters.fields.filter((choice) => choice !== areaId);
+    save(rest.some((choice) => fieldOf(choice) === fieldId) ? rest : [...rest, fieldId]);
+  };
+
+  const chooseWholeField = (fieldId: string) =>
+    save([...filters.fields.filter((choice) => fieldOf(choice) !== fieldId), fieldId]);
 
   return (
     <details className="filters" open={startsOpen}>
@@ -32,14 +51,40 @@ export function Filters({ filters, fields, busy, onSave }: Props) {
           {fields.map((field) => (
             <button
               key={field.id}
-              aria-pressed={filters.fields.includes(field.id)}
+              aria-pressed={chosen(field.id)}
               disabled={busy}
-              onClick={() => toggle(field.id)}
+              onClick={() => toggleField(field.id)}
             >
               {t.fields[field.id]} <span>{field.jobs}</span>
             </button>
           ))}
         </div>
+        {fields
+          .filter((field) => chosen(field.id) && field.areas.length > 0)
+          .map((field) => (
+            <div key={field.id} className="areas" role="group" aria-label={t.fields[field.id]}>
+              <strong>{t.fields[field.id]}</strong>
+              <div className="chips">
+                <button
+                  aria-pressed={filters.fields.includes(field.id)}
+                  disabled={busy}
+                  onClick={() => chooseWholeField(field.id)}
+                >
+                  {t.allAreas} <span>{field.jobs}</span>
+                </button>
+                {field.areas.map((area) => (
+                  <button
+                    key={area.id}
+                    aria-pressed={filters.fields.includes(area.id)}
+                    disabled={busy}
+                    onClick={() => toggleArea(field.id, area.id)}
+                  >
+                    {t.areas[area.id]} <span>{area.jobs}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
       </fieldset>
       <div>
         {LISTS.map(({ name, empty }) => (

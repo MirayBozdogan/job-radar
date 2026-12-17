@@ -8,8 +8,8 @@ import boards
 import digest
 import scanner
 import store
-from fields import FIELDS
-from matching import DEFAULT_FILTERS, in_field, is_acceptable, matches
+from fields import CHOICES, FIELDS
+from matching import DEFAULT_FILTERS, in_area, in_field, is_acceptable, matches
 from suggestions import SUGGESTIONS
 
 MARKS = ("saved", "applied", "dismissed")
@@ -125,8 +125,18 @@ def get_state(event, user):
             for company_id, name in SUGGESTIONS.items() if company_id not in user["companies"]
         ],
         "fields": [
-            {"id": field_id, "jobs": sum(in_field(job, field_id) for job in acceptable)}
-            for field_id in FIELDS
+            {
+                "id": field_id,
+                "jobs": sum(in_field(job, field_id) for job in acceptable),
+                "areas": [
+                    {
+                        "id": f"{field_id}.{area_id}",
+                        "jobs": sum(in_area(job, field_id, area_id) for job in acceptable),
+                    }
+                    for area_id in field["areas"]
+                ],
+            }
+            for field_id, field in FIELDS.items()
         ],
         "filters": user["filters"],
         "jobs": visible_jobs(user, jobs),
@@ -194,10 +204,13 @@ def save_filters(event, user):
     data = read_json(event)
     fields = data.get("fields")
     if not isinstance(fields, list) or not all(
-        isinstance(field, str) and field in FIELDS for field in fields
+        isinstance(choice, str) and choice in CHOICES for choice in fields
     ):
         return refuse(400, "invalid_request")
-    filters = {"fields": list(dict.fromkeys(fields))}
+    # A whole field already has all of its areas.
+    filters = {"fields": [
+        choice for choice in dict.fromkeys(fields) if choice.partition(".")[0] not in fields or "." not in choice
+    ]}
     for name in ("keywords", "excluded", "locations"):
         words = data.get(name)
         if not isinstance(words, list) or len(words) > 40 or not all(

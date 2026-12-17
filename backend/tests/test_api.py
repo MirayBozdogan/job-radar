@@ -91,7 +91,17 @@ def test_rejects_bad_filters(keywords):
     assert call("PUT /api/filters", {**NO_FILTERS, "keywords": keywords})[0] == 400
 
 
-@pytest.mark.parametrize("fields", [None, "software", ["astronaut"], [["software"]]])
+def test_saves_areas_and_drops_the_areas_of_a_whole_field():
+    choices = ["software.development", "engineering", "engineering.mechanical", "software.data"]
+    assert call("PUT /api/filters", {**NO_FILTERS, "fields": choices})[0] == 200
+    assert call("GET /api/state")[1]["filters"]["fields"] == [
+        "software.development", "engineering", "software.data"
+    ]
+
+
+@pytest.mark.parametrize(
+    "fields", [None, "software", ["astronaut"], [["software"]], ["software.astronaut"], ["software."]]
+)
 def test_rejects_unknown_fields(fields):
     assert call("PUT /api/filters", {**NO_FILTERS, "fields": fields})[0] == 400
 
@@ -99,6 +109,14 @@ def test_rejects_unknown_fields(fields):
 def test_state_counts_open_jobs_in_every_field(followed):
     counts = {field["id"]: field["jobs"] for field in call("GET /api/state")[1]["fields"]}
     assert (counts["software"], counts["hospitality"], counts["health"]) == (1, 1, 0)
+    areas = {area["id"]: area["jobs"] for field in call("GET /api/state")[1]["fields"] for area in field["areas"]}
+    assert (areas["software.development"], areas["software.data"]) == (1, 0)
+
+
+def test_counts_follow_the_words_of_the_filters(followed):
+    call("PUT /api/filters", {**NO_FILTERS, "keywords": ["garson"]})
+    counts = {field["id"]: field["jobs"] for field in call("GET /api/state")[1]["fields"]}
+    assert (counts["software"], counts["hospitality"]) == (0, 1)
 
 
 def test_every_kind_of_work_is_shown_until_one_is_chosen(followed):

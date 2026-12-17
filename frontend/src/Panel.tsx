@@ -106,6 +106,7 @@ export function Panel({ onLeave, onChangeLanguage }: { onLeave: () => void; onCh
             <Jobs
               jobs={state.jobs}
               hasCompanies={state.companies.length > 0}
+              keywords={state.filters.keywords}
               busy={busy}
               onMove={(job, status) => void run(async () => void (await api.setStatus(job.id, status)))}
             />
