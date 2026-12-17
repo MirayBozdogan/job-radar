@@ -76,8 +76,21 @@ aside h2 { margin-bottom: 10px; font-size: 16px; }
 section > .chips { margin-top: 12px; }
 .chips button { padding: 2px 9px; font-size: 13px; }
 
-.access { display: grid; gap: 10px; max-width: 320px; margin: 18vh auto 0; padding: 0 20px; }
-.access h1 { margin-bottom: 12px; font-size: 22px; }
+.access { display: grid; gap: 16px; max-width: 380px; margin: 12vh auto 0; padding: 0 20px 40px; }
+.access header { display: flex; align-items: center; gap: 10px; }
+.access h1 { flex: 1; font-size: 22px; }
+.access form { display: grid; gap: 14px; }
+.access label { display: grid; gap: 4px; }
+.access form .primary { margin-top: 4px; padding: 8px 12px; }
+.access nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.access nav button { padding: 4px 0; color: var(--accent); background: none; border: 0; }
+
+.account { display: grid; gap: 18px; padding: 4px 20px 20px; }
+.account label { display: flex; align-items: center; gap: 10px; }
+.account input { width: auto; }
+.account [role="alert"] { display: grid; gap: 10px; }
+.account .actions { flex-wrap: wrap; }
+.danger { color: var(--on-accent); background: var(--danger); border-color: var(--danger); }
 
 dialog { width: min(640px, calc(100vw - 32px)); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }

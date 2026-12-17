@@ -1,0 +1,146 @@
+import { useCallback, useContext, useEffect, useState } from "react";
+import { Account } from "./Account";
+import * as api from "./api";
+import { Companies } from "./Companies";
+import { EmailPreview } from "./EmailPreview";
+import { codeOf } from "./failure";
+import { Filters } from "./Filters";
+import { Jobs } from "./Jobs";
+import { LanguageContext, useTexts } from "./language";
+import * as session from "./session";
+import type { Texts } from "./texts";
+import { timeAgo } from "./time";
+
+/** What to tell the user, written so it follows a change of language. */
+type Message = { text: (t: Texts) => string; failed?: boolean };
+
+export function Panel({ onLeave }: { onLeave: () => void }) {
+  const t = useTexts();
+  const language = useContext(LanguageContext);
+  const [state, setState] = useState<api.State>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>();
+  const [email, setEmail] = useState<api.Email>();
+  const [showsAccount, setShowsAccount] = useState(false);
+
+  /** Runs an action, then shows the fresh state. Returns whether it worked. */
+  const run = useCallback(
+    async (action?: () => Promise<Message["text"] | void>) => {
+      setBusy(true);
+      setMessage(undefined);
+      try {
+        const text = await action?.();
+        setState(await api.getState());
+        if (text) setMessage({ text });
+        return true;
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "signed_out") {
+          onLeave();
+          return false;
+        }
+        setMessage({ text: (t) => t.errors[code] ?? t.errors.unknown, failed: true });
+        // A part of the action may have worked, so show what is stored now.
+        if (action) await api.getState().then(setState, () => undefined);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [onLeave],
+  );
+
+  useEffect(() => void run(), [run]);
+
+  const scan = () =>
+    run(async () => {
+      const result = await api.scan();
+      return (t) =>
+        [t.newJobs(result.new), result.failed ? t.failedBoards(result.failed, result.companies) : ""].join(" ").trim();
+    });
+
+  const follow = (companies: api.NewCompany[]) =>
+    run(async () => {
+      for (const company of companies) {
+        await api.followCompany(company);
+        setState(await api.getState());
+      }
+    });
+
+  const lastScan = state?.companies.map((company) => company.scanned_at).sort().at(-1);
+
+  return (
+    <div className="page">
+      <header className="top">
+        <img src="/icon.svg" alt="" width="32" height="32" />
+        <h1>Job Radar</h1>
+        <p className="muted">{lastScan && t.checked(timeAgo(lastScan, language))}</p>
+        <button onClick={() => setShowsAccount(true)} disabled={!state}>
+          {t.account}
+        </button>
+        <button className="primary" onClick={() => void scan()} disabled={busy || !state?.companies.length}>
+          {busy ? t.working : t.checkNow}
+        </button>
+      </header>
+
+      <p className={message?.failed ? "message failed" : "message"} role="status" hidden={!message}>
+        {message?.text(t)}
+      </p>
+
+      {state ? (
+        <>
+          <Filters
+            filters={state.filters}
+            fields={state.fields}
+            busy={busy}
+            onSave={(filters) => void run(async () => void (await api.saveFilters(filters)))}
+          />
+          <div className="columns">
+            <Jobs
+              jobs={state.jobs}
+              hasCompanies={state.companies.length > 0}
+              busy={busy}
+              onMove={(job, status) => void run(async () => void (await api.setStatus(job.id, status)))}
+            />
+            <aside>
+              <Companies
+                companies={state.companies}
+                suggestions={state.suggestions}
+                busy={busy}
+                onFollow={follow}
+                onUnfollow={(company) => void run(async () => void (await api.unfollowCompany(company.id)))}
+              />
+            </aside>
+          </div>
+        </>
+      ) : (
+        busy && <p className="muted">{t.loading}</p>
+      )}
+
+      {state && showsAccount && (
+        <Account
+          user={state.user}
+          busy={busy}
+          onClose={() => setShowsAccount(false)}
+          onWantsEmail={(wanted) => void run(async () => void (await api.saveSettings(wanted, language)))}
+          onPreview={() => {
+            setShowsAccount(false);
+            void run(async () => setEmail(await api.previewEmail(language)));
+          }}
+          onSignOut={() => {
+            void session.signOut();
+            onLeave();
+          }}
+          onDelete={() => {
+            setShowsAccount(false);
+            void run(async () => {
+              await api.deleteAccount();
+              await session.deleteUser();
+            });
+          }}
+        />
+      )}
+      {email && <EmailPreview email={email} onClose={() => setEmail(undefined)} />}
+    </div>
+  );
+}

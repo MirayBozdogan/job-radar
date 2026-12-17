@@ -1,4 +1,11 @@
-"""One DynamoDB table holds everything. `kind` says what an item is."""
+"""One DynamoDB table holds everything. `kind` says what an item is.
+
+kind                id          item
+COMPANY             company id  a company somebody follows, shared by all users
+JOB#<company id>    job id      a job of that company, shared by all users
+USER                user id     email, settings, filters and followed companies of a user
+MARK#<user id>      job id      a job the user saved, applied to or dismissed
+"""
 
 import os
 from functools import cache
@@ -7,9 +14,15 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from matching import DEFAULT_FILTERS
+COMPANY, USER = "COMPANY", "USER"
 
-COMPANY, JOB, SETTINGS = "COMPANY", "JOB", "SETTINGS"
+
+def jobs_of(company_id):
+    return f"JOB#{company_id}"
+
+
+def marks_of(user_id):
+    return f"MARK#{user_id}"
 
 
 @cache
@@ -25,6 +38,14 @@ def list_items(kind):
         if "LastEvaluatedKey" not in result:
             return items
         page = {"ExclusiveStartKey": result["LastEvaluatedKey"]}
+
+
+def get(kind, item_id):
+    return table().get_item(Key={"kind": kind, "id": item_id}).get("Item")
+
+
+def put(kind, item):
+    table().put_item(Item={"kind": kind, **item})
 
 
 def succeeded(operation, **arguments):
@@ -79,10 +100,19 @@ def delete_many(kind, ids):
             batch.delete_item(Key={"kind": kind, "id": item_id})
 
 
-def get_filters():
-    item = table().get_item(Key={"kind": SETTINGS, "id": "filters"}).get("Item", {})
-    return {name: item.get(name, default) for name, default in DEFAULT_FILTERS.items()}
+def follow(user_id, company_id):
+    change_followed("ADD", user_id, company_id)
 
 
-def save_filters(filters):
-    table().put_item(Item={"kind": SETTINGS, "id": "filters", **filters})
+def unfollow(user_id, company_id):
+    change_followed("DELETE", user_id, company_id)
+
+
+def change_followed(action, user_id, company_id):
+    # A DynamoDB set changes in one step, so two open tabs cannot undo each other.
+    table().update_item(
+        Key={"kind": USER, "id": user_id},
+        UpdateExpression=f"{action} companies :company",
+        ConditionExpression="attribute_exists(id)",
+        ExpressionAttributeValues={":company": {company_id}},
+    )

@@ -1,19 +1,10 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { Job, Status } from "./api";
+import { LanguageContext, useTexts } from "./language";
 import { daysAgo } from "./time";
 
-const TABS: { status: Status; label: string; empty: string }[] = [
-  { status: "inbox", label: "Inbox", empty: "Nothing to review. New jobs that match your filters appear here." },
-  { status: "saved", label: "Saved", empty: "Save a job to come back to it later." },
-  { status: "applied", label: "Applied", empty: "Jobs you applied to stay here, even after they close." },
-  { status: "dismissed", label: "Dismissed", empty: "Jobs you are not interested in go here." },
-];
-
-const ACTIONS: { status: Status; label: string }[] = [
-  { status: "saved", label: "Save" },
-  { status: "dismissed", label: "Dismiss" },
-  { status: "inbox", label: "Back to inbox" },
-];
+const STATUSES = ["inbox", "saved", "applied", "dismissed"] as const;
+const MOVES = ["saved", "dismissed", "inbox"] as const;
 
 type Props = {
   jobs: Job[];
@@ -23,25 +14,26 @@ type Props = {
 };
 
 export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
+  const t = useTexts();
+  const language = useContext(LanguageContext);
   const [status, setStatus] = useState<Status>("inbox");
   const [opened, setOpened] = useState<string[]>([]);
-  const tab = TABS.find((item) => item.status === status)!;
   const shown = jobs.filter((job) => job.status === status);
 
   const forget = (job: Job) => setOpened((ids) => ids.filter((id) => id !== job.id));
 
   return (
     <main>
-      <nav className="tabs" aria-label="Job lists">
-        {TABS.map((item) => (
-          <button key={item.status} aria-pressed={item.status === status} onClick={() => setStatus(item.status)}>
-            {item.label} <span>{jobs.filter((job) => job.status === item.status).length}</span>
+      <nav className="tabs" aria-label={t.jobLists}>
+        {STATUSES.map((item) => (
+          <button key={item} aria-pressed={item === status} onClick={() => setStatus(item)}>
+            {t.tabs[item]} <span>{jobs.filter((job) => job.status === item).length}</span>
           </button>
         ))}
       </nav>
 
       {shown.length === 0 && (
-        <p className="empty">{hasCompanies ? tab.empty : "Follow companies to see their open jobs."}</p>
+        <p className="empty">{hasCompanies || status !== "inbox" ? t.empty[status] : t.noCompanies}</p>
       )}
 
       <ul className="jobs">
@@ -52,18 +44,18 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
                 {job.title}
               </a>
               <p className="muted">
-                {job.company} · {job.location || "No location given"}
+                {job.company} · {job.location || t.noLocation}
               </p>
               <p className="muted small">
-                {job.closed && <strong className="closed">Closed</strong>}
+                {job.closed && <strong className="closed">{t.closed}</strong>}
                 {status === "applied" && job.status_at
-                  ? `Applied ${daysAgo(job.status_at)}`
-                  : `Posted ${daysAgo(job.posted_at)}`}
+                  ? t.appliedAt(daysAgo(job.status_at, language))
+                  : t.posted(daysAgo(job.posted_at, language))}
               </p>
             </div>
             {opened.includes(job.id) && status !== "applied" ? (
-              <div className="actions" role="group" aria-label={`Did you apply? ${job.title}`}>
-                <span>Did you apply?</span>
+              <div className="actions" role="group" aria-label={`${t.didYouApply} ${job.title}`}>
+                <span>{t.didYouApply}</span>
                 <button
                   className="primary"
                   disabled={busy}
@@ -72,9 +64,9 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
                     onMove(job, "applied");
                   }}
                 >
-                  Yes
+                  {t.yes}
                 </button>
-                <button onClick={() => forget(job)}>Not yet</button>
+                <button onClick={() => forget(job)}>{t.notYet}</button>
               </div>
             ) : (
               <div className="actions">
@@ -84,20 +76,20 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
                     href={job.url}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label={`Apply: ${job.title}`}
+                    aria-label={`${t.apply}: ${job.title}`}
                     onClick={() => setOpened((ids) => [...ids, job.id])}
                   >
-                    Apply
+                    {t.apply}
                   </a>
                 )}
-                {ACTIONS.filter((action) => action.status !== status).map((action) => (
+                {MOVES.filter((move) => move !== status).map((move) => (
                   <button
-                    key={action.status}
-                    onClick={() => onMove(job, action.status)}
+                    key={move}
+                    onClick={() => onMove(job, move)}
                     disabled={busy}
-                    aria-label={`${action.label}: ${job.title}`}
+                    aria-label={`${t.moveTo[move]}: ${job.title}`}
                   >
-                    {action.label}
+                    {t.moveTo[move]}
                   </button>
                 ))}
               </div>

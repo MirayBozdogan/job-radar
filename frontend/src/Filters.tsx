@@ -1,15 +1,17 @@
 import { useState } from "react";
 import type { Field, Filters as FilterLists } from "./api";
+import { useTexts } from "./language";
 
-const LISTS: { name: "keywords" | "excluded" | "locations"; label: string; empty: string }[] = [
-  { name: "keywords", label: "Also show titles with", empty: "No extra words" },
-  { name: "excluded", label: "Hide titles with", empty: "Nothing hidden" },
-  { name: "locations", label: "Location", empty: "Any location" },
-];
+const LISTS = [
+  { name: "keywords", empty: "noKeywords" },
+  { name: "excluded", empty: "noExcluded" },
+  { name: "locations", empty: "noLocations" },
+] as const;
 
 type Props = { filters: FilterLists; fields: Field[]; busy: boolean; onSave: (filters: FilterLists) => void };
 
 export function Filters({ filters, fields, busy, onSave }: Props) {
+  const t = useTexts();
   // On a phone the open filters would push the jobs off the screen.
   const [startsOpen] = useState(() => matchMedia("(min-width: 861px)").matches || filters.fields.length === 0);
 
@@ -22,10 +24,10 @@ export function Filters({ filters, fields, busy, onSave }: Props) {
   return (
     <details className="filters" open={startsOpen}>
       <summary>
-        <h2>Filters</h2>
+        <h2>{t.filters}</h2>
       </summary>
       <fieldset>
-        <legend>What kind of work are you looking for?</legend>
+        <legend>{t.kindOfWork}</legend>
         <div className="chips">
           {fields.map((field) => (
             <button
@@ -34,18 +36,18 @@ export function Filters({ filters, fields, busy, onSave }: Props) {
               disabled={busy}
               onClick={() => toggle(field.id)}
             >
-              {field.label} <span>{field.jobs}</span>
+              {t.fields[field.id]} <span>{field.jobs}</span>
             </button>
           ))}
         </div>
       </fieldset>
       <div>
-        {LISTS.map(({ name, label, empty }) => (
+        {LISTS.map(({ name, empty }) => (
           <WordList
             key={name}
             id={name}
-            label={label}
-            empty={empty}
+            label={t[name]}
+            empty={t[empty]}
             words={filters[name]}
             busy={busy}
             onChange={(words) => onSave({ ...filters, [name]: words })}
@@ -66,6 +68,7 @@ type WordListProps = {
 };
 
 function WordList({ id, label, empty, words, busy, onChange }: WordListProps) {
+  const t = useTexts();
   const [word, setWord] = useState("");
 
   return (
@@ -87,14 +90,14 @@ function WordList({ id, label, empty, words, busy, onChange }: WordListProps) {
             type="button"
             disabled={busy}
             onClick={() => onChange(words.filter((other) => other !== item))}
-            aria-label={`Remove ${item}`}
+            aria-label={t.removeWord(item)}
           >
             {item} ×
           </button>
         ))}
       </div>
       <input id={id} value={word} maxLength={60} onChange={(event) => setWord(event.target.value)} />
-      <button disabled={busy}>Add</button>
+      <button disabled={busy}>{t.add}</button>
     </form>
   );
 }

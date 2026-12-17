@@ -7,22 +7,27 @@ Career pages are easy to forget. Choose your kind of work, from hotels and sales
 ## How it works
 
 ```
-EventBridge Scheduler ── Lambda (scanner) ── SES ── your inbox
+EventBridge Scheduler ── Lambda (scanner) ── SES ── users' inboxes
                               │
                           DynamoDB
                               │
-Browser ── CloudFront ── API Gateway ── Lambda (api)
-               └── S3 (React panel)
+Browser ─┬─ CloudFront ─┬─ API Gateway ── Lambda (api)
+         │              └─ S3 (React panel)
+         └─ Cognito (sign-in)
 ```
 
-1. Every hour the scanner reads the public job boards of the companies you follow.
-2. It compares them with the stored jobs. New jobs that match your filters are sent in one email.
-3. In the panel you move jobs to Saved, Applied or Dismissed, and change companies and filters.
+1. Users sign in with Cognito, choose their kind of work and follow companies.
+2. Every hour the scanner reads the public job boards of all followed companies and stores new jobs.
+3. Users who want emails get one with the new jobs that match their own filters.
+4. In the panel they save jobs, open a job's page to apply, and keep track of their applications.
 
 Some details:
 
 - Jobs that were already open when you follow a company appear in the panel, but are not emailed.
-- If an email cannot be sent, its jobs stay marked and the next scan tries again.
+- Companies and jobs are stored once for everybody. Filters, followed companies and marked jobs belong to one user.
+- Passwords go from the browser to Cognito. The API only sees a token, which API Gateway checks first.
+- Emails are off until a user turns them on. If one cannot be sent, the next scan tries again.
+- Users can delete their account and everything stored about them.
 - If a board cannot be read, its jobs are left as they are instead of being closed.
 - Fields of work are lists of English and Turkish words in [fields.py](backend/src/fields.py), chosen by looking at real job titles.
 - Filters match whole words and ignore Turkish letters: `intern` does not match "International", and `Istanbul` matches "İstanbul". End a word with `*` to match every ending: `mühendis*` matches "Mühendisi".
@@ -42,7 +47,7 @@ pip install -r requirements-dev.txt
 python local.py
 ```
 
-Open http://localhost:8000. The job boards are checked every hour while it runs. Emails are printed in the terminal instead of being sent, and your data is kept in `backend/.local/data.json`.
+Open http://localhost:8000. The job boards are checked every hour while it runs. Sign-up works without AWS too: [local_users.py](backend/local_users.py) stands in for Cognito, and the confirmation code is always `123456`. Emails are printed in the terminal instead of being sent, and your data is kept in `backend/.local`.
 
 To work on the panel, also run `npm run dev` in `frontend`.
 
@@ -62,16 +67,17 @@ The Terraform files in [infra](infra) describe the whole setup, but it has not b
 (cd backend/src && zip -qr ../../infra/lambda.zip . -x '*__pycache__*')
 cd infra
 terraform init
-terraform apply -var email_address=you@example.com
-aws s3 sync ../frontend/dist "s3://$(terraform output -raw bucket)" --delete
-terraform output -raw access_key
+terraform apply -var sender=you@example.com
+aws s3 sync ../frontend/dist "s3://$(terraform output -raw bucket)"
+terraform output -raw url
 ```
 
-AWS emails you a confirmation link. Open it, or the job emails cannot be sent. Then open the address from `terraform output url` and enter the access key.
+AWS emails a confirmation link to the sender address. Open it, or the job emails cannot be sent.
+
+A new AWS account can only email confirmed addresses, and Cognito sends only a small number of codes a day. Before opening the site to everybody, ask AWS for production access to SES and let Cognito send through it.
 
 ## Limitations
 
 - Only companies that use [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co) or [SmartRecruiters](https://www.smartrecruiters.com) can be followed.
 - For SmartRecruiters, only jobs in Turkey are read. Change `COUNTRY` in [boards.py](backend/src/boards.py) for another country.
-- It has one user. Anyone with the access key can see and change everything.
-- The access key is stored in the Terraform state, so keep the state private.
+- The scanner handles all companies and emails in one run, which is fine for a small number of users. Many users would need a queue.

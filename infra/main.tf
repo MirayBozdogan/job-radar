@@ -6,10 +6,6 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.6"
-    }
   }
 }
 
@@ -22,8 +18,8 @@ variable "region" {
   default = "eu-north-1"
 }
 
-variable "email_address" {
-  description = "New jobs are emailed from this address to itself. AWS sends it a confirmation link first."
+variable "sender" {
+  description = "Emails about new jobs are sent from this address. AWS sends it a confirmation link first."
   type        = string
 }
 
@@ -39,7 +35,7 @@ locals {
 
   functions = {
     api     = { handler = "api.handler", timeout = 29 }
-    scanner = { handler = "scanner.handler", timeout = 120 }
+    scanner = { handler = "scanner.handler", timeout = 600 }
   }
 
   routes = [
@@ -48,12 +44,14 @@ locals {
     "DELETE /api/companies/{id}",
     "POST /api/jobs/{id}/status",
     "PUT /api/filters",
+    "PUT /api/settings",
     "POST /api/scan",
     "GET /api/email-preview",
+    "DELETE /api/account",
   ]
 }
 
-# Storage: companies, jobs and filters. Closed jobs are removed some time after they expire.
+# Storage: companies, jobs, and what each user follows and marks. Closed jobs are removed some time after they expire.
 resource "aws_dynamodb_table" "radar" {
   name         = local.name
   billing_mode = "PAY_PER_REQUEST"
@@ -76,17 +74,11 @@ resource "aws_dynamodb_table" "radar" {
   }
 }
 
-resource "aws_sesv2_email_identity" "user" {
-  email_identity = var.email_address
+resource "aws_sesv2_email_identity" "sender" {
+  email_identity = var.sender
 }
 
-# The panel asks for this key. AWS Lambda only gets its hash.
-resource "random_password" "access_key" {
-  length  = 32
-  special = false
-}
-
-# Permissions: read and write the table, email the user, and write logs.
+# Permissions: read and write the table, email users, and write logs.
 resource "aws_iam_role" "lambda" {
   name = local.name
 
@@ -121,7 +113,7 @@ resource "aws_iam_role_policy" "lambda" {
       {
         Effect   = "Allow"
         Action   = "ses:SendEmail"
-        Resource = aws_sesv2_email_identity.user.arn
+        Resource = aws_sesv2_email_identity.sender.arn
       },
       {
         Effect   = "Allow"
@@ -154,9 +146,8 @@ resource "aws_lambda_function" "app" {
 
   environment {
     variables = {
-      TABLE_NAME        = aws_dynamodb_table.radar.name
-      EMAIL_ADDRESS     = var.email_address
-      ACCESS_KEY_SHA256 = sha256(random_password.access_key.result)
+      TABLE_NAME = aws_dynamodb_table.radar.name
+      SENDER     = var.sender
     }
   }
 
@@ -205,7 +196,7 @@ resource "aws_scheduler_schedule" "scan" {
   }
 }
 
-# API: API Gateway passes each listed route to the api function.
+# API: API Gateway checks the user's token and passes each listed route to the api function.
 resource "aws_apigatewayv2_api" "http" {
   name          = local.name
   protocol_type = "HTTP"
@@ -221,9 +212,11 @@ resource "aws_apigatewayv2_integration" "api" {
 resource "aws_apigatewayv2_route" "api" {
   for_each = toset(local.routes)
 
-  api_id    = aws_apigatewayv2_api.http.id
-  route_key = each.value
-  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = each.value
+  target             = "integrations/${aws_apigatewayv2_integration.api.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.users.id
 }
 
 resource "aws_apigatewayv2_stage" "default" {
@@ -232,8 +225,8 @@ resource "aws_apigatewayv2_stage" "default" {
   auto_deploy = true
 
   default_route_settings {
-    throttling_rate_limit  = 5
-    throttling_burst_limit = 10
+    throttling_rate_limit  = 20
+    throttling_burst_limit = 40
   }
 }
 
@@ -250,9 +243,4 @@ output "url" {
 
 output "bucket" {
   value = aws_s3_bucket.panel.bucket
-}
-
-output "access_key" {
-  value     = random_password.access_key.result
-  sensitive = true
 }

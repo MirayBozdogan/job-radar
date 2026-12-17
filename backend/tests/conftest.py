@@ -1,4 +1,3 @@
-import hashlib
 import json
 
 import pytest
@@ -9,13 +8,16 @@ import boards
 import digest
 import local
 import store
+from matching import DEFAULT_FILTERS
+
+NO_FILTERS = {"fields": [], "keywords": [], "excluded": [], "locations": []}
+ACME = ("lever", "acme")
 
 
 @pytest.fixture(autouse=True)
 def fake_aws(monkeypatch):
     for name, value in local.FAKE_AWS.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setenv("ACCESS_KEY_SHA256", hashlib.sha256(b"secret").hexdigest())
     store.table.cache_clear()
     with mock_aws():
         local.create_table()
@@ -28,7 +30,7 @@ def board(monkeypatch):
     content = {}
 
     def fetch_jobs(source, name):
-        result = content.get((source, name), boards.BoardError("This job board does not exist"))
+        result = content.get((source, name), boards.BoardError("board_missing"))
         if isinstance(result, Exception):
             raise result
         return result
@@ -39,26 +41,36 @@ def board(monkeypatch):
 
 @pytest.fixture
 def emails(monkeypatch):
+    """Emails that were sent, as (address, message)."""
     sent = []
-    monkeypatch.setattr(digest, "send", sent.append)
+    monkeypatch.setattr(digest, "send", lambda *email: sent.append(email))
     return sent
 
 
-@pytest.fixture
-def call():
-    def call(route_key, body=None, item_id=None, key="secret"):
-        response = api.handler(
-            {
-                "routeKey": route_key,
-                "pathParameters": {"id": item_id},
-                "headers": {"x-access-key": key},
-                "body": json.dumps(body),
-            },
-            None,
-        )
-        return response["statusCode"], json.loads(response["body"])
+def call(route_key, body=None, item_id=None, user="ada", query=None):
+    claims = {"sub": user, "email": f"{user}@example.com"}
+    response = api.handler(
+        {
+            "routeKey": route_key,
+            "pathParameters": {"id": item_id},
+            "queryStringParameters": query,
+            "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
+            "body": json.dumps(body),
+        },
+        None,
+    )
+    return response["statusCode"], json.loads(response["body"])
 
-    return call
+
+def follow_acme(user="ada", fields=("software",), wants_email=True):
+    call("PUT /api/filters", {**DEFAULT_FILTERS, "fields": list(fields)}, user=user)
+    call("PUT /api/settings", {"wants_email": wants_email, "language": "en"}, user=user)
+    assert call("POST /api/companies", {"board": "acme"}, user=user)[0] == 201
+
+
+def jobs(user="ada"):
+    """The user's jobs as {title: status}."""
+    return {job["title"]: job["status"] for job in call("GET /api/state", user=user)[1]["jobs"]}
 
 
 def make_job(number, title="Software Engineer", location="Istanbul, Turkey"):

@@ -24,7 +24,7 @@ NOT_PLACES = {"full-time", "full time", "part-time", "part time", "intern", "int
 
 
 class BoardError(Exception):
-    """The board does not exist or cannot be read right now."""
+    """The board cannot be used. The message is a code that the panel translates."""
 
 
 def get_json(url):
@@ -34,10 +34,10 @@ def get_json(url):
             return json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise BoardError("This job board does not exist") from error
-        raise BoardError(f"The job board answered with error {error.code}") from error
+            raise BoardError("board_missing") from error
+        raise BoardError("board_unavailable") from error
     except (OSError, ValueError) as error:
-        raise BoardError("The job board could not be reached") from error
+        raise BoardError("board_unavailable") from error
 
 
 def greenhouse_jobs(board):
@@ -118,33 +118,38 @@ def fetch_jobs(source, board):
     try:
         return SOURCES[source](board)
     except (KeyError, TypeError, AttributeError) as error:
-        raise BoardError("The job board sent data in an unknown format") from error
+        raise BoardError("board_unreadable") from error
+
+
+def read_link(text):
+    """Return (source, board) for a link to a job board, or None for other text."""
+    link = BOARD_URL.fullmatch(text.strip())
+    return link and (next(name for name in SOURCES if link[name]), link["board"].lower())
 
 
 def find_board(text):
     """Turn a board link or a short name into (source, board, jobs)."""
-    text = text.strip()
-    if link := BOARD_URL.fullmatch(text):
-        source = next(name for name in SOURCES if link[name])
-        board = link["board"].lower()
+    if link := read_link(text):
+        source, board = link
         jobs = fetch_jobs(source, board)
         if source == "smartrecruiters" and not jobs:
-            raise BoardError(f"This company has no open jobs in {COUNTRY_NAME}")
+            raise BoardError("board_empty")
         return source, board, jobs
 
-    if not BOARD.fullmatch(text):
-        raise BoardError("Enter a link to the company's job board, or its short name")
+    board = text.strip().lower()
+    if not BOARD.fullmatch(board):
+        raise BoardError("board_invalid")
 
     found = []
     for source in SOURCES:
         try:
-            jobs = fetch_jobs(source, text.lower())
+            jobs = fetch_jobs(source, board)
         except BoardError:
             continue
         # SmartRecruiters answers with an empty list for names it does not know.
         if jobs or source != "smartrecruiters":
-            found.append((source, text.lower(), jobs))
+            found.append((source, board, jobs))
     if not found:
-        raise BoardError(f"No job board was found for “{text}”")
-    # A company that moved to the other system often leaves an empty board behind.
+        raise BoardError("board_missing")
+    # A company that moved to another system often leaves an empty board behind.
     return max(found, key=lambda result: len(result[2]))
