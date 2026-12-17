@@ -27,6 +27,8 @@ export function App() {
     } catch (error) {
       if (error instanceof api.AccessDenied) setLocked(true);
       else setMessage({ text: (error as Error).message, failed: true });
+      // A part of the action may have worked, so show what is stored now.
+      if (action) await api.getState().then(setState, () => undefined);
       return false;
     } finally {
       setBusy(false);
@@ -80,6 +82,7 @@ export function App() {
         <>
           <Filters
             filters={state.filters}
+            fields={state.fields}
             busy={busy}
             onSave={(filters) => void run(async () => void (await api.saveFilters(filters)))}
           />
@@ -94,7 +97,14 @@ export function App() {
               <Companies
                 companies={state.companies}
                 busy={busy}
-                onAdd={(board, name) => run(async () => void (await api.addCompany(board, name)))}
+                onAdd={(companies) =>
+                  run(async () => {
+                    for (const { board, name } of companies) {
+                      await api.addCompany(board, name);
+                      setState(await api.getState());
+                    }
+                  })
+                }
                 onRemove={(company) => void run(async () => void (await api.removeCompany(company.id)))}
               />
             </aside>

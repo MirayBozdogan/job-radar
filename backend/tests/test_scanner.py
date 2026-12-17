@@ -5,13 +5,15 @@ import digest
 import scanner
 import store
 from conftest import make_job
+from matching import DEFAULT_FILTERS
 
 ACME = ("lever", "acme")
 
 
 @pytest.fixture
 def follow(board, emails):
-    """Follow a company that has one open job."""
+    """Look for software jobs at a company that has one open job."""
+    store.save_filters({**DEFAULT_FILTERS, "fields": ["software"]})
     board[ACME] = [make_job(1)]
     scanner.add_company(*ACME, "Acme", board[ACME])
 

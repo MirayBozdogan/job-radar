@@ -61,7 +61,7 @@ def call():
     return call
 
 
-def make_job(number, title="Software Engineer", location="Istanbul"):
+def make_job(number, title="Software Engineer", location="Istanbul, Turkey"):
     return {
         "id": f"lever.acme.{number}",
         "title": title,

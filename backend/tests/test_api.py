@@ -4,11 +4,13 @@ import api
 from conftest import make_job
 
 ACME = ("lever", "acme")
+FILTERS = {"fields": [], "keywords": [], "excluded": [], "locations": []}
 
 
 @pytest.fixture
 def follow(board, emails, call):
-    board[ACME] = [make_job(1), make_job(2, "Senior Engineer")]
+    board[ACME] = [make_job(1), make_job(2, "Garson")]
+    call("PUT /api/filters", {**FILTERS, "fields": ["software"]})
     assert call("POST /api/companies", {"board": "acme"})[0] == 201
 
 
@@ -35,17 +37,31 @@ def test_rejects_bad_companies(board, call, body):
 
 
 def test_changing_filters_changes_the_list(follow, call):
-    filters = {"keywords": ["senior", " senior "], "excluded": [], "locations": []}
+    filters = {**FILTERS, "keywords": ["garson", " garson "]}
     assert call("PUT /api/filters", filters)[0] == 200
     _, state = call("GET /api/state")
-    assert state["filters"]["keywords"] == ["senior"]
-    assert [job["title"] for job in state["jobs"]] == ["Senior Engineer"]
+    assert state["filters"]["keywords"] == ["garson"]
+    assert [job["title"] for job in state["jobs"]] == ["Garson"]
 
 
 @pytest.mark.parametrize("keywords", [None, "senior", [""], [1], ["a" * 61], ["a"] * 41])
 def test_rejects_bad_filters(call, keywords):
-    body = {"keywords": keywords, "excluded": [], "locations": []}
-    assert call("PUT /api/filters", body)[0] == 400
+    assert call("PUT /api/filters", {**FILTERS, "keywords": keywords})[0] == 400
+
+
+@pytest.mark.parametrize("fields", [None, "software", ["astronaut"], [["software"]]])
+def test_rejects_unknown_fields(call, fields):
+    assert call("PUT /api/filters", {**FILTERS, "fields": fields})[0] == 400
+
+
+def test_state_counts_open_jobs_in_every_field(follow, call):
+    counts = {field["id"]: field["jobs"] for field in call("GET /api/state")[1]["fields"]}
+    assert (counts["software"], counts["hospitality"], counts["health"]) == (1, 1, 0)
+
+
+def test_every_kind_of_work_is_shown_until_one_is_chosen(follow, call):
+    call("PUT /api/filters", FILTERS)
+    assert len(call("GET /api/state")[1]["jobs"]) == 2
 
 
 def test_status_changes(follow, call):

@@ -41,7 +41,7 @@ export function Jobs({ jobs, hasCompanies, busy, onMove }: Props) {
       </nav>
 
       {shown.length === 0 && (
-        <p className="empty">{hasCompanies ? tab.empty : "Follow a company to see its open jobs."}</p>
+        <p className="empty">{hasCompanies ? tab.empty : "Follow companies to see their open jobs."}</p>
       )}
 
       <ul className="jobs">

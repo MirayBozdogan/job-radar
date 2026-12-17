@@ -2,7 +2,7 @@
 
 Follow companies and get an email when they open a job that fits you.
 
-Career pages are easy to forget. Job Radar checks them every hour, keeps the jobs that match your filters, and lets you track what you saved and applied to.
+Career pages are easy to forget. Choose your kind of work, from hotels and sales to health and software. Job Radar checks the companies every hour, shows the jobs that fit, and lets you track what you saved and applied to.
 
 ## How it works
 
@@ -24,7 +24,8 @@ Some details:
 - Jobs that were already open when you follow a company appear in the panel, but are not emailed.
 - If an email cannot be sent, its jobs stay marked and the next scan tries again.
 - If a board cannot be read, its jobs are left as they are instead of being closed.
-- Filters match whole words and ignore Turkish letters: `intern` does not match "International", and `Istanbul` matches "İstanbul".
+- Fields of work are lists of English and Turkish words in [fields.py](backend/src/fields.py), chosen by looking at real job titles.
+- Filters match whole words and ignore Turkish letters: `intern` does not match "International", and `Istanbul` matches "İstanbul". End a word with `*` to match every ending: `mühendis*` matches "Mühendisi".
 
 ## Run it on your computer
 
@@ -70,6 +71,7 @@ AWS emails you a confirmation link. Open it, or the job emails cannot be sent. T
 
 ## Limitations
 
-- Only companies that use [Greenhouse](https://www.greenhouse.com) or [Lever](https://www.lever.co) can be followed.
+- Only companies that use [Greenhouse](https://www.greenhouse.com), [Lever](https://www.lever.co) or [SmartRecruiters](https://www.smartrecruiters.com) can be followed.
+- For SmartRecruiters, only jobs in Turkey are read. Change `COUNTRY` in [boards.py](backend/src/boards.py) for another country.
 - It has one user. Anyone with the access key can see and change everything.
 - The access key is stored in the Terraform state, so keep the state private.

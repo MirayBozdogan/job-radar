@@ -22,8 +22,9 @@ export type Company = {
   error: string | null;
 };
 
-export type Filters = { keywords: string[]; excluded: string[]; locations: string[] };
-export type State = { companies: Company[]; filters: Filters; jobs: Job[] };
+export type Field = { id: string; label: string; jobs: number };
+export type Filters = { fields: string[]; keywords: string[]; excluded: string[]; locations: string[] };
+export type State = { companies: Company[]; fields: Field[]; filters: Filters; jobs: Job[] };
 export type ScanResult = { companies: number; failed: number; new: number };
 export type Email = { subject: string; html: string };
 

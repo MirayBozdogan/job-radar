@@ -11,7 +11,8 @@ import boards
 import digest
 import scanner
 import store
-from matching import DEFAULT_FILTERS, matches
+from fields import FIELDS
+from matching import in_field, is_acceptable, matches
 
 STATUSES = ("inbox", "saved", "applied", "dismissed")
 PANEL_FIELDS = ("id", "title", "company", "location", "url", "posted_at", "first_seen",
@@ -43,11 +44,10 @@ def is_allowed(event):
     return hmac.compare_digest(digest_of_key, os.environ["ACCESS_KEY_SHA256"])
 
 
-def visible_jobs():
+def visible_jobs(stored, filters):
     """Jobs that match the filters, plus everything the user saved or applied to."""
-    filters = store.get_filters()
     jobs = [
-        job for job in store.list_items(store.JOB)
+        job for job in stored
         if job["status"] in ("saved", "applied")
         or (not job.get("closed") and matches(job, filters))
     ]
@@ -55,7 +55,9 @@ def visible_jobs():
 
 
 def get_state(event):
-    jobs = visible_jobs()
+    filters, stored = store.get_filters(), store.list_items(store.JOB)
+    jobs = visible_jobs(stored, filters)
+    open_jobs = [job for job in stored if not job.get("closed") and is_acceptable(job, filters)]
     matching = Counter(job["company_id"] for job in jobs)
     companies = [
         {
@@ -70,7 +72,15 @@ def get_state(event):
     ]
     return respond(200, {
         "companies": sorted(companies, key=lambda company: company["name"].casefold()),
-        "filters": store.get_filters(),
+        "fields": [
+            {
+                "id": field_id,
+                "label": field["label"],
+                "jobs": sum(in_field(job, field_id) for job in open_jobs),
+            }
+            for field_id, field in FIELDS.items()
+        ],
+        "filters": filters,
         "jobs": [{name: job[name] for name in PANEL_FIELDS if name in job} for job in jobs],
     })
 
@@ -117,8 +127,13 @@ def set_status(event):
 
 def save_filters(event):
     data = read_json(event)
-    filters = {}
-    for name in DEFAULT_FILTERS:
+    fields = data.get("fields")
+    if not isinstance(fields, list) or not all(
+        isinstance(field, str) and field in FIELDS for field in fields
+    ):
+        return respond(400, {"error": f"fields must be a list of {', '.join(FIELDS)}"})
+    filters = {"fields": list(dict.fromkeys(fields))}
+    for name in ("keywords", "excluded", "locations"):
         words = data.get(name)
         if not isinstance(words, list) or len(words) > 40 or not all(
             isinstance(word, str) and 0 < len(word.strip()) <= 60 for word in words
@@ -134,7 +149,8 @@ def scan_now(event):
 
 
 def preview_email(event):
-    jobs = [job for job in visible_jobs() if job["status"] == "inbox"]
+    jobs = visible_jobs(store.list_items(store.JOB), store.get_filters())
+    jobs = [job for job in jobs if job["status"] == "inbox"]
     return respond(200, digest.build(jobs[:10]))
 
 
