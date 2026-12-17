@@ -53,6 +53,44 @@ def test_reads_lever(web):
     }]
 
 
+def test_lever_country_is_part_of_the_location(web):
+    job = {**LEVER_JOB, "country": "TR", "workplaceType": "onsite"}
+    web[LEVER] = [job, {**job, "categories": {"location": "İzmir, Türkiye"}}]
+    places = [job["location"] for job in boards.fetch_jobs("lever", "acme")]
+    assert places == ["Istanbul, Ankara, Turkey", "İzmir, Türkiye"]
+
+
+def smartrecruiters_page(offset):
+    return f"https://api.smartrecruiters.com/v1/companies/acme/postings?country=tr&limit=100&offset={offset}"
+
+
+def posting(number):
+    return {
+        "id": str(number), "name": "Garson", "company": {"identifier": "Acme"},
+        "releasedDate": "2026-12-17T14:17:17.440Z", "location": {"city": "Bursa", "remote": False},
+    }
+
+
+def test_reads_every_smartrecruiters_page(web):
+    web[smartrecruiters_page(0)] = {"totalFound": 3, "content": [posting(1), posting(2)]}
+    web[smartrecruiters_page(2)] = {"totalFound": 3, "content": [posting(2)]}
+    jobs = boards.fetch_jobs("smartrecruiters", "acme")
+    assert [job["id"] for job in jobs] == ["smartrecruiters.acme.1", "smartrecruiters.acme.2"]
+    assert jobs[0] == {
+        "id": "smartrecruiters.acme.1", "title": "Garson", "location": "Bursa, Turkey",
+        "url": "https://jobs.smartrecruiters.com/Acme/1", "posted_at": "2026-12-17",
+    }
+
+
+@pytest.mark.parametrize("text", ["acme", "https://careers.smartrecruiters.com/Acme"])
+def test_an_empty_smartrecruiters_board_is_not_found(web, text):
+    web[smartrecruiters_page(0)] = {"totalFound": 0, "content": []}
+    with pytest.raises(boards.BoardError):
+        boards.find_board(text)
+    web[smartrecruiters_page(0)] = {"totalFound": 1, "content": [posting(1)]}
+    assert boards.find_board(text)[:2] == ("smartrecruiters", "acme")
+
+
 def test_type_of_work_is_not_a_location(web):
     categories = {"location": "Full-time", "allLocations": ["Full-time"]}
     web[LEVER] = [{**LEVER_JOB, "categories": categories, "workplaceType": "onsite"}]
