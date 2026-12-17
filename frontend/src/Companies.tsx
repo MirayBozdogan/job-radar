@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Company, NewCompany, Suggestion } from "./api";
+import { Avatar } from "./Icon";
 import { useTexts } from "./language";
 
 type Props = {
@@ -15,18 +16,24 @@ export function Companies({ companies, suggestions, busy, onFollow, onUnfollow }
   const [board, setBoard] = useState("");
 
   return (
-    <section>
-      <h2>{t.companies}</h2>
+    <section className="card">
+      <h2>
+        {t.companies} <span>{companies.length}</span>
+      </h2>
       <ul className="companies">
         {companies.map((company) => (
           <li key={company.id}>
+            <Avatar name={company.name} />
             <div>
-              {company.name}
+              <strong>{company.name}</strong>
               <p className={company.error ? "small failed" : "muted small"}>
                 {company.error
                   ? (t.errors[company.error] ?? t.errors.unknown)
                   : t.matching(company.shown_jobs, company.open_jobs)}
               </p>
+              {!company.error && company.open_jobs > 0 && (
+                <meter min={0} max={company.open_jobs} value={company.shown_jobs} aria-hidden="true" />
+              )}
             </div>
             <button
               className="quiet"

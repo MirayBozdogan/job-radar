@@ -1,6 +1,14 @@
 const en = {
   otherLanguage: "Türkçe",
   tagline: "Follow companies and see the jobs that fit you, whatever your work is.",
+  theme: "Theme",
+  themes: { dark: "Dark", light: "Light", pink: "Pink", forest: "Forest" },
+  heroTitle: "Every job that fits you, in one place.",
+  heroPoints: [
+    "The companies you follow are checked every day",
+    "Pick your field and its areas, see only what fits",
+    "Get new jobs in your inbox",
+  ],
   working: "Working…",
   loading: "Loading…",
   close: "Close",
@@ -180,6 +188,14 @@ export type Texts = typeof en;
 const tr: Texts = {
   otherLanguage: "English",
   tagline: "Şirketleri takip et, mesleğin ne olursa olsun sana uyan ilanları gör.",
+  theme: "Tema",
+  themes: { dark: "Koyu", light: "Açık", pink: "Pembe", forest: "Orman" },
+  heroTitle: "Sana uyan bütün ilanlar tek yerde.",
+  heroPoints: [
+    "Takip ettiğin şirketler her gün kontrol edilir",
+    "Alanını ve alt alanlarını seç, yalnızca sana uyanları gör",
+    "Yeni ilanlar e-postana gelsin",
+  ],
   working: "Çalışıyor…",
   loading: "Yükleniyor…",
   close: "Kapat",

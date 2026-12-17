@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { codeOf } from "./failure";
+import { Icon } from "./Icon";
 import { useTexts } from "./language";
+import { Logo } from "./Logo";
 import * as session from "./session";
+import { ThemePicker } from "./ThemePicker";
 
 type Step = "signIn" | "signUp" | "confirm" | "forgot" | "reset";
 
@@ -75,82 +78,101 @@ export function SignIn({ onDone, onChangeLanguage }: { onDone: () => void; onCha
   const asksNewPassword = step === "signUp" || step === "reset";
 
   return (
-    <main className="access">
-      <header>
-        <img src="/icon.svg" alt="" width="32" height="32" />
-        <h1>Job Radar</h1>
-        <button type="button" onClick={onChangeLanguage}>
-          {t.otherLanguage}
-        </button>
-      </header>
-      <p className="muted">{asksCode ? t.codeSent(email) : t.tagline}</p>
-
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(submit[step]);
-        }}
-      >
-        {!asksCode && (
-          <label>
-            {t.email}
-            <input
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.target.value.trim())}
-              required
-            />
-          </label>
-        )}
-        {asksCode && (
-          <label>
-            {t.code}
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              required
-            />
-          </label>
-        )}
-        {(step === "signIn" || asksNewPassword) && (
-          <label>
-            {step === "reset" ? t.newPassword : t.password}
-            <input
-              type="password"
-              autoComplete={asksNewPassword ? "new-password" : "current-password"}
-              minLength={asksNewPassword ? 10 : undefined}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-            {asksNewPassword && <span className="muted small">{t.passwordHint}</span>}
-          </label>
-        )}
-        {error && (
-          <p className="failed" role="alert">
-            {t.errors[error] ?? t.errors.unknown}
-          </p>
-        )}
-        <button className="primary" disabled={busy}>
-          {busy ? t.working : labels[step]}
-        </button>
-      </form>
-
-      {step === "signUp" && <p className="muted small">{t.privacy}</p>}
-
-      <nav>
-        {step === "signIn" && <button onClick={() => go("signUp")}>{t.signUp}</button>}
-        {step === "signIn" && <button onClick={() => go("forgot")}>{t.forgot}</button>}
-        {step === "confirm" && (
-          <button disabled={busy} onClick={() => void run(() => session.resendCode(email))}>
-            {t.sendAgain}
+    <div className="access">
+      <section className="hero">
+        <div className="brand">
+          <Logo size={40} />
+          <strong>Job Radar</strong>
+        </div>
+        <h2>{t.heroTitle}</h2>
+        <p>{t.tagline}</p>
+        <ul>
+          {t.heroPoints.map((point) => (
+            <li key={point}>
+              <Icon name="check" />
+              {point}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <main>
+        <header>
+          <h1>{labels[step]}</h1>
+          <ThemePicker />
+          <button type="button" className="ghost" onClick={onChangeLanguage}>
+            <Icon name="globe" />
+            {t.otherLanguage}
           </button>
-        )}
-        {step !== "signIn" && <button onClick={() => go("signIn")}>{t.haveAccount}</button>}
-      </nav>
-    </main>
+        </header>
+        {asksCode && <p className="muted">{t.codeSent(email)}</p>}
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(submit[step]);
+          }}
+        >
+          {!asksCode && (
+            <label>
+              {t.email}
+              <input
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value.trim())}
+                required
+              />
+            </label>
+          )}
+          {asksCode && (
+            <label>
+              {t.code}
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+              />
+            </label>
+          )}
+          {(step === "signIn" || asksNewPassword) && (
+            <label>
+              {step === "reset" ? t.newPassword : t.password}
+              <input
+                type="password"
+                autoComplete={asksNewPassword ? "new-password" : "current-password"}
+                minLength={asksNewPassword ? 10 : undefined}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              {asksNewPassword && <span className="muted small">{t.passwordHint}</span>}
+            </label>
+          )}
+          {error && (
+            <p className="failed" role="alert">
+              {t.errors[error] ?? t.errors.unknown}
+            </p>
+          )}
+          <button className="primary" disabled={busy}>
+            {busy ? t.working : labels[step]}
+          </button>
+        </form>
+
+        {step === "signUp" && <p className="muted small">{t.privacy}</p>}
+
+        <nav>
+          {step === "signIn" && <button onClick={() => go("signUp")}>{t.signUp}</button>}
+          {step === "signIn" && <button onClick={() => go("forgot")}>{t.forgot}</button>}
+          {step === "confirm" && (
+            <button disabled={busy} onClick={() => void run(() => session.resendCode(email))}>
+              {t.sendAgain}
+            </button>
+          )}
+          {step !== "signIn" && <button onClick={() => go("signIn")}>{t.haveAccount}</button>}
+        </nav>
+      </main>
+    </div>
   );
 }

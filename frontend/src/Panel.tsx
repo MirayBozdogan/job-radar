@@ -5,10 +5,13 @@ import { Companies } from "./Companies";
 import { EmailPreview } from "./EmailPreview";
 import { codeOf } from "./failure";
 import { Filters } from "./Filters";
+import { Icon } from "./Icon";
 import { Jobs } from "./Jobs";
 import { LanguageContext, useTexts } from "./language";
+import { Logo } from "./Logo";
 import * as session from "./session";
 import type { Language, Texts } from "./texts";
+import { ThemePicker } from "./ThemePicker";
 import { timeAgo } from "./time";
 
 /** What to tell the user, written so it follows a change of language. */
@@ -78,14 +81,26 @@ export function Panel({ onLeave, onChangeLanguage }: { onLeave: () => void; onCh
   return (
     <div className="page">
       <header className="top">
-        <img src="/icon.svg" alt="" width="32" height="32" />
-        <h1>Job Radar</h1>
-        <p className="muted">{lastScan && t.checked(timeAgo(lastScan, language))}</p>
-        <button onClick={changeLanguage}>{t.otherLanguage}</button>
-        <button onClick={() => setShowsAccount(true)} disabled={!state}>
-          {t.account}
+        <Logo size={36} />
+        <div className="brand">
+          <h1>Job Radar</h1>
+          <p>{lastScan && t.checked(timeAgo(lastScan, language))}</p>
+        </div>
+        <ThemePicker />
+        <button className="ghost" onClick={changeLanguage}>
+          <Icon name="globe" />
+          <span className="label">{t.otherLanguage}</span>
         </button>
-        <button className="primary" onClick={() => void scan()} disabled={busy || !state?.companies.length}>
+        <button className="ghost" onClick={() => setShowsAccount(true)} disabled={!state}>
+          <Icon name="user" />
+          <span className="label">{t.account}</span>
+        </button>
+        <button
+          className={busy ? "primary spinning" : "primary"}
+          onClick={() => void scan()}
+          disabled={busy || !state?.companies.length}
+        >
+          <Icon name="refresh" />
           {busy ? t.working : t.checkNow}
         </button>
       </header>

@@ -1,6 +1,7 @@
 import { useContext, useState } from "react";
 import type { Job, Status } from "./api";
 import { LanguageContext, useTexts } from "./language";
+import { Avatar, Icon } from "./Icon";
 import { daysAgo } from "./time";
 
 const STATUSES = ["inbox", "saved", "applied", "dismissed"] as const;
@@ -46,18 +47,24 @@ export function Jobs({ jobs, hasCompanies, keywords, busy, onMove }: Props) {
       <ul className="jobs">
         {shown.map((job) => (
           <li key={job.id}>
-            <div>
+            <Avatar name={job.company} />
+            <div className="about">
               <a className="title" href={job.url} target="_blank" rel="noreferrer">
                 {job.title}
               </a>
-              <p className="muted">
-                {job.company} · {job.location || t.noLocation}
-              </p>
-              <p className="muted small">
+              <p className="company">{job.company}</p>
+              <p className="meta">
                 {job.closed && <strong className="closed">{t.closed}</strong>}
-                {status === "applied" && job.status_at
-                  ? t.appliedAt(daysAgo(job.status_at, language))
-                  : t.posted(daysAgo(job.posted_at, language))}
+                <span>
+                  <Icon name="pin" />
+                  {job.location || t.noLocation}
+                </span>
+                <span>
+                  <Icon name="clock" />
+                  {status === "applied" && job.status_at
+                    ? t.appliedAt(daysAgo(job.status_at, language))
+                    : t.posted(daysAgo(job.posted_at, language))}
+                </span>
               </p>
             </div>
             {opened.includes(job.id) && status !== "applied" ? (
@@ -87,6 +94,7 @@ export function Jobs({ jobs, hasCompanies, keywords, busy, onMove }: Props) {
                     onClick={() => setOpened((ids) => [...ids, job.id])}
                   >
                     {t.apply}
+                    <Icon name="open" />
                   </a>
                 )}
                 {MOVES.filter((move) => move !== status).map((move) => (
@@ -96,6 +104,7 @@ export function Jobs({ jobs, hasCompanies, keywords, busy, onMove }: Props) {
                     disabled={busy}
                     aria-label={`${t.moveTo[move]}: ${job.title}`}
                   >
+                    <Icon name={move} />
                     {t.moveTo[move]}
                   </button>
                 ))}
