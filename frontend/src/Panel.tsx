@@ -8,13 +8,13 @@ import { Filters } from "./Filters";
 import { Jobs } from "./Jobs";
 import { LanguageContext, useTexts } from "./language";
 import * as session from "./session";
-import type { Texts } from "./texts";
+import type { Language, Texts } from "./texts";
 import { timeAgo } from "./time";
 
 /** What to tell the user, written so it follows a change of language. */
 type Message = { text: (t: Texts) => string; failed?: boolean };
 
-export function Panel({ onLeave }: { onLeave: () => void }) {
+export function Panel({ onLeave, onChangeLanguage }: { onLeave: () => void; onChangeLanguage: () => Language }) {
   const t = useTexts();
   const language = useContext(LanguageContext);
   const [state, setState] = useState<api.State>();
@@ -67,6 +67,12 @@ export function Panel({ onLeave }: { onLeave: () => void }) {
       }
     });
 
+  const changeLanguage = () => {
+    const next = onChangeLanguage();
+    // Emails follow the language of the panel.
+    if (state?.user.wants_email) void run(async () => void (await api.saveSettings(true, next)));
+  };
+
   const lastScan = state?.companies.map((company) => company.scanned_at).sort().at(-1);
 
   return (
@@ -75,6 +81,7 @@ export function Panel({ onLeave }: { onLeave: () => void }) {
         <img src="/icon.svg" alt="" width="32" height="32" />
         <h1>Job Radar</h1>
         <p className="muted">{lastScan && t.checked(timeAgo(lastScan, language))}</p>
+        <button onClick={changeLanguage}>{t.otherLanguage}</button>
         <button onClick={() => setShowsAccount(true)} disabled={!state}>
           {t.account}
         </button>

@@ -5,7 +5,7 @@ import * as session from "./session";
 
 type Step = "signIn" | "signUp" | "confirm" | "forgot" | "reset";
 
-export function SignIn({ onDone }: { onDone: () => void }) {
+export function SignIn({ onDone, onChangeLanguage }: { onDone: () => void; onChangeLanguage: () => void }) {
   const t = useTexts();
   const [step, setStep] = useState<Step>("signIn");
   const [email, setEmail] = useState("");
@@ -79,6 +79,9 @@ export function SignIn({ onDone }: { onDone: () => void }) {
       <header>
         <img src="/icon.svg" alt="" width="32" height="32" />
         <h1>Job Radar</h1>
+        <button type="button" onClick={onChangeLanguage}>
+          {t.otherLanguage}
+        </button>
       </header>
       <p className="muted">{asksCode ? t.codeSent(email) : t.tagline}</p>
 

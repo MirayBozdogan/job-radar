@@ -4,6 +4,8 @@ Follow companies and get an email when they open a job that fits you.
 
 Career pages are easy to forget. Choose your kind of work, from hotels and sales to health and software. Job Radar checks the companies every hour, shows the jobs that fit, and lets you track what you saved and applied to.
 
+The panel is in Turkish and English.
+
 ## How it works
 
 ```
